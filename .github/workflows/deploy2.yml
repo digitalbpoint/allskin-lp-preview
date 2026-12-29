@@ -21,6 +21,9 @@ jobs:
           mkdir site
           cat payload/part-* | base64 -d | tar xz -C site
           ls -la site
+      - name: apply current page files
+        run: |
+          cp index.html styles.css main.js site/
       - name: enable pages
         env:
           GH_TOKEN: ${{ github.token }}

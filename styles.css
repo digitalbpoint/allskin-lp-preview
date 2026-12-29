@@ -732,3 +732,49 @@ html{scroll-padding-top:84px}
 @media (min-width:900px){
   .hero .gender-note{margin-inline:0;text-align:start;font-size:17px;max-width:42ch}
 }
+
+
+/* ===== Screening Questionnaire (Olskin 29.12.2026) ===== */
+.meta-welcome{background:var(--blush);border:1px solid var(--blush2);color:var(--accent-d);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:700;line-height:1.5;margin-bottom:14px}
+.step-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.step-head .step-count{margin:0}
+.step-dots{display:flex;gap:6px}
+.step-dots span{width:22px;height:6px;border-radius:99px;background:var(--line);transition:background .25s,width .25s}
+.step-dots span.done{background:var(--accent-l)}
+.step-dots span.on{background:var(--accent);width:32px}
+.step-intro{font-size:15.5px;color:var(--ink2);line-height:1.55;margin:0 0 18px}
+.id-hint{font-size:13.5px;color:var(--muted);line-height:1.5;background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:4px 0 6px}
+.sc-q{background:var(--paper2);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;margin:0 0 12px}
+.sc-q legend{font-size:15px;font-weight:700;color:var(--ink);line-height:1.45;margin-bottom:10px;padding:0}
+.sc-q .seg label{height:46px;font-size:15.5px;border-radius:12px;background:#fff}
+.sc-q .seg input:checked+label{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px -8px rgba(91,36,101,.55)}
+.sc-q.bad{border-color:var(--accent);background:#FDF6FB}
+.field input[type="number"]{font-variant-numeric:tabular-nums}
+.field textarea{border-radius:14px;border:1.5px solid var(--line);background:var(--bg);padding:12px 14px;font:inherit;font-size:16px;color:var(--ink);resize:vertical;min-height:72px;width:100%;transition:border-color .2s,box-shadow .2s}
+.field textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px rgba(91,36,101,.16)}
+.field-notes{margin-top:18px}
+.tone-q{margin:18px 0 0}
+.tone-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.tone-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:6px 2px;border-radius:14px;transition:background .18s}
+.tone-item:hover{background:var(--paper2)}
+.tone-item input{position:absolute;opacity:0;pointer-events:none}
+.tone-swatch{width:48px;height:48px;border-radius:50%;background:var(--sw);border:2.5px solid rgba(29,14,35,.12);display:grid;place-items:center;color:#fff;transition:transform .2s,box-shadow .2s,border-color .2s;box-shadow:inset 0 2px 5px rgba(255,255,255,.28)}
+.tone-swatch svg{width:22px;height:22px;opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.tone-item input:checked+.tone-swatch{border-color:var(--accent);transform:scale(1.08);box-shadow:0 0 0 4px rgba(91,36,101,.18),0 8px 18px -8px rgba(91,36,101,.55)}
+.tone-item input:checked+.tone-swatch svg{opacity:1;transform:scale(1)}
+.tone-item input:focus-visible+.tone-swatch{box-shadow:0 0 0 4px rgba(230,201,143,.95)}
+.tone-lbl{font-size:12px;font-weight:700;color:var(--ink2);text-align:center;line-height:1.25}
+.tone-item input:checked~.tone-lbl{color:var(--accent)}
+.tone-q.bad .tone-swatch{border-color:var(--accent)}
+.consent-err{margin:-12px 0 14px}
+.ok-wa-num{font-size:14.5px;color:var(--muted);margin:10px 0 18px}
+@media (min-width:600px){
+  .tone-swatch{width:54px;height:54px}
+  .tone-lbl{font-size:13px}
+}
+
+
+.sc-q legend{float:inline-start;width:100%;margin-bottom:10px;padding:0}
+.sc-q .seg{clear:both}
+.fcard.done .meta-welcome,.fcard.done .progress,.fcard.done .step-head{display:none}
+.ok-wa-num span[dir="ltr"]{white-space:nowrap;font-weight:700;color:var(--ink)}

@@ -2,16 +2,16 @@
 window.LP_CONFIG = {
   // כתובת ה-webhook (HighLevel inbound webhook / Make). שימי לב: הכתובת הזו גלויה לכל מי שפותח את קוד הדף, אז היא לא סוד.
   // אל תכניסי לכאן טוקנים או מפתחות. ריק = שום דבר לא נשלח (מצב בדיקה).
-  LEAD_ENDPOINT: "https://services.leadconnectorhq.com/hooks/5BluEuEwTzLTOzyQWpF4/webhook-trigger/282001a4-0edb-4b9c-9e4e-9166a3c92fca",
+  LEAD_ENDPOINT: "https://hook.eu1.make.com/cjkk57q9n7jsj19v3vtyja8s7sdy2ymr",
   // מזהה הפיקסל של מטא (Dataset). ריק = הפיקסל לא נטען ושום אירוע לא נשלח. בדף אין שום טוקן; CAPI רץ רק בצד שרת.
   PIXEL_ID: "1053617004440939",
   TAG: "landing-page",
   SHOW_PENDING: true,     // false = מסתיר כל מה שמסומן data-approval="pending" (לפרודקשן לפני אישור)
   WHATSAPP_NUMBER: "972533518133",
   WHATSAPP_TEXT: "היי, הגעתי מדף הנחיתה ואשמח לבדוק אם Biodermalift מתאים לי.",
-  SOURCE: "lp-biodermalift-inhouse-v1",
+  SOURCE: "lp-biodermalift-screening-v1",
   // תשובות השאלון: false = לא נשלחות למור דן (אין בוורקפלואו שדה הערות). true רק אחרי שממפים שדה בוורקפלואו.
-  SEND_QUIZ: false
+  SEND_QUIZ: true
 };
 /* ===================================== */
 (function () {
@@ -117,97 +117,224 @@ window.LP_CONFIG = {
   function cookie(k) { var m = D.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
   D.querySelectorAll("[data-cta]").forEach(function (a) { a.addEventListener("click", function () { track("CTAClick", { cta: a.dataset.cta }); }); });
 
-  // form
+  // form (4-step medical screening questionnaire)
   var f = D.getElementById("leadForm"), fc = D.getElementById("fcard");
-  function bad(el, on) { el.classList.toggle("bad", on); return on; }
+  function bad(el, on) { if (el) el.classList.toggle("bad", on); return on; }
   var steps = [].slice.call(f.querySelectorAll(".step")), cur = 0;
   var prevBtn = D.getElementById("prevBtn"), nextBtn = D.getElementById("nextBtn"), navRow = D.getElementById("navRow");
   var bar = D.getElementById("progBar"), cnt = D.getElementById("stepCount");
-  function showIf() {
-    f.querySelectorAll("[data-show-if]").forEach(function (el) {
-      var kv = el.dataset.showIf.split("="), inp = f.querySelector('input[name="' + kv[0] + '"]:checked');
-      el.hidden = !(inp && inp.value === kv[1]);
-    });
+  var dotEls = [].slice.call(D.querySelectorAll("#stepDots span"));
+  var fromMeta = qs.get("from") === "meta" || qs.get("utm_source") === "fb" || qs.get("utm_source") === "ig";
+
+  if (fromMeta) {
+    var mw = D.getElementById("metaWelcome");
+    if (mw) mw.hidden = false;
   }
+  if (qs.get("name") && f.full_name) f.full_name.value = qs.get("name");
+  if (qs.get("phone") && f.phone) f.phone.value = qs.get("phone");
+
+  var QUESTIONS = [
+    { name: "q_pregnancy", label: "הריון או הנקה" },
+    { name: "q_implants", label: "קוצב לב / שתל אלקטרוני / שתל מתכתי בפנים או בצוואר" },
+    { name: "q_meds", label: "רואקוטן בשנה האחרונה / נוגדי קרישה / רגישות לאור" },
+    { name: "q_systemic", label: "סוכרת לא מאוזנת / אפילפסיה / מחלת לב / דיכוי חיסוני" },
+    { name: "q_skin_active", label: "מצב עור פעיל בפנים (אקזמה, פסוריאזיס, רוזציאה, אקנה דלקתי, פצע פתוח, הרפס)" },
+    { name: "q_skin_cancer", label: "סרטן עור בעבר או נגע חשוד במעקב" },
+    { name: "q_scarring", label: "נטייה לצלקות קלואידיות או ריפוי איטי" },
+    { name: "q_recent", label: "הזרקות / לייזר / פילינג עמוק / ניתוח פנים / שיזוף לאחרונה" }
+  ];
+
   function go(i, focus) {
     cur = Math.max(0, Math.min(steps.length - 1, i));
-    steps.forEach(function (st, k) { st.classList.toggle("on", k === cur); st.setAttribute("aria-hidden", k === cur ? "false" : "true"); });
+    steps.forEach(function (st, k) {
+      st.classList.toggle("on", k === cur);
+      st.setAttribute("aria-hidden", k === cur ? "false" : "true");
+    });
+    dotEls.forEach(function (d, k) {
+      d.classList.toggle("on", k === cur);
+      d.classList.toggle("done", k < cur);
+    });
     var last = cur === steps.length - 1;
-    navRow.classList.toggle("last", last); prevBtn.hidden = cur === 0; nextBtn.hidden = last;
+    navRow.classList.toggle("last", last);
+    prevBtn.hidden = cur === 0;
+    nextBtn.hidden = last;
     bar.style.width = Math.round(((cur + 1) / steps.length) * 100) + "%";
-    var part = steps[cur].dataset.part;
-    cnt.textContent = part === "C" ? "שלב אחרון · פרטים ליצירת קשר" : (part === "A" ? "חלק א׳ · " : "חלק ב׳ · ") + "שאלה " + (cur + 1) + " מתוך " + (steps.length - 1);
-    showIf();
-    if (focus) { var t = steps[cur].querySelector("legend, .final-intro"); if (t) { t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); } fc.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); }
+    var title = steps[cur].dataset.title || "";
+    cnt.textContent = "שלב " + (cur + 1) + " מתוך " + steps.length + " · " + title;
+    if (focus) {
+      var target = steps[cur].querySelector(".step-intro, input");
+      if (target) { target.setAttribute("tabindex", "-1"); target.focus({ preventScroll: true }); }
+      fc.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
   }
-  function stepOk(st) {
-    var ok = true;
-    st.querySelectorAll("fieldset.qz").forEach(function (fs) { if (bad(fs, !fs.querySelector("input:checked"))) ok = false; });
+
+  function validateStep(idx) {
+    var st = steps[idx], ok = true;
+    if (idx === 0) {
+      var n = f.full_name, p = f.phone;
+      if (bad(n.closest(".field"), n.value.trim().length < 2)) ok = false;
+      var digits = p.value.replace(/\D/g, "");
+      if (bad(p.closest(".field"), !/^(0\d{8,9}|972\d{8,9})$/.test(digits))) ok = false;
+    } else if (idx === 1 || idx === 2) {
+      st.querySelectorAll("fieldset.sc-q").forEach(function (fs) {
+        if (bad(fs, !fs.querySelector("input:checked"))) ok = false;
+      });
+    } else if (idx === 3) {
+      var ageVal = parseInt(f.age.value, 10);
+      if (bad(f.age.closest(".field"), isNaN(ageVal) || ageVal < 18 || ageVal > 95)) ok = false;
+      var toneFs = st.querySelector("fieldset.tone-q");
+      if (bad(toneFs, !toneFs.querySelector("input:checked"))) ok = false;
+      var consentErr = D.getElementById("consentErr");
+      if (!f.screening_consent.checked) {
+        ok = false;
+        if (consentErr) consentErr.style.display = "block";
+      } else if (consentErr) {
+        consentErr.style.display = "none";
+      }
+    }
+    if (!ok) {
+      var firstBad = st.querySelector(".bad input, .bad textarea");
+      if (firstBad) firstBad.focus();
+    }
     return ok;
   }
-  nextBtn.addEventListener("click", function () { if (stepOk(steps[cur])) { track("QuizStep", { step: cur + 1 }); go(cur + 1, true); } });
-  prevBtn.addEventListener("click", function () { go(cur - 1, true); });
-  f.addEventListener("change", function (e) {
-    showIf();
-    var fs = e.target.closest("fieldset.qz"); if (fs) bad(fs, false);
-    // "לא מרגישה רפיון" is exclusive
-    if (e.target.name === "b2") {
-      var none = f.querySelector('input[name="b2"][value="לא מרגישה רפיון"]');
-      if (e.target === none && none.checked) f.querySelectorAll('input[name="b2"]').forEach(function (x) { if (x !== none) x.checked = false; });
-      else if (e.target !== none && e.target.checked) none.checked = false;
-    }
-    // single-choice questions advance gently
-    if (e.target.type === "radio" && fs && steps[cur].contains(fs) && !steps[cur].querySelector("[data-show-if]") && cur < steps.length - 1) {
-      setTimeout(function () { if (stepOk(steps[cur])) { track("QuizStep", { step: cur + 1 }); go(cur + 1, true); } }, 260);
+
+  nextBtn.addEventListener("click", function () {
+    if (validateStep(cur)) {
+      track("QuizStep", { step: cur + 1 });
+      go(cur + 1, true);
     }
   });
+  prevBtn.addEventListener("click", function () { go(cur - 1, true); });
+
+  f.addEventListener("input", function (e) {
+    var fld = e.target.closest(".field");
+    if (fld) bad(fld, false);
+  });
+  f.addEventListener("change", function (e) {
+    var fs = e.target.closest("fieldset");
+    if (fs) bad(fs, false);
+    if (e.target.name === "screening_consent") {
+      var ce = D.getElementById("consentErr");
+      if (ce && e.target.checked) ce.style.display = "none";
+    }
+  });
+
   go(0, false);
-  function vals(name) { return [].map.call(f.querySelectorAll('input[name="' + name + '"]:checked'), function (x) { return x.value; }); }
-  function quizData() {
-    var q = {}, lines = [];
-    steps.forEach(function (st) {
-      st.querySelectorAll("fieldset.qz").forEach(function (fs) {
-        var inp = fs.querySelector("input"), name = inp.name, v = vals(name).join(", ");
-        if (name === "b3" && f.b3_text.value.trim()) v += " (" + f.b3_text.value.trim() + ")";
-        q[name] = v; lines.push(fs.querySelector("legend").childNodes[0].textContent.trim() + " " + v);
-      });
-    });
-    return { quiz: q, quiz_summary: lines.join(" | ") };
+
+  function cleanText(s) {
+    return String(s || "").replace(/"/g, "״").replace(/\\/g, "/").replace(/\r/g, "").trim();
   }
 
   f.addEventListener("submit", function (e) {
     e.preventDefault();
     if (cur !== steps.length - 1) { nextBtn.click(); return; }
-    var n = f.full_name, p = f.phone, m = f.email, err = false;
-    err = bad(n.closest(".field"), n.value.trim().length < 2) || err;
-    var digits = p.value.replace(/\D/g, "");
-    err = bad(p.closest(".field"), !/^(0\d{8,9}|972\d{8,9})$/.test(digits)) || err;
-    err = bad(m.closest(".field"), m.value.trim() !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.value.trim())) || err;
-    f.querySelectorAll("fieldset.q").forEach(function (fs) { err = bad(fs, !fs.querySelector("input:checked")) || err; });
-    if (err) { var first = f.querySelector(".bad input"); if (first) first.focus(); return; }
+    if (!validateStep(3)) return;
+
+    var digits = f.phone.value.replace(/\D/g, "");
+    var ageNum = parseInt(f.age.value, 10);
+    var toneInp = f.querySelector('input[name="skin_tone"]:checked');
+    var skinTone = toneInp ? toneInp.value : "";
+    var freeNotes = cleanText(f.notes_free ? f.notes_free.value : "");
+
+    var answers = {};
+    var summaryLines = [];
+    var contraItems = [];
+
+    QUESTIONS.forEach(function (q) {
+      var checked = f.querySelector('input[name="' + q.name + '"]:checked');
+      var val = checked ? checked.value : "לא נענה";
+      answers[q.name] = val;
+      summaryLines.push(q.label + ": " + val);
+      if (val === "כן") contraItems.push(q.label);
+    });
+
+    var hasContra = contraItems.length > 0;
+    var contraStatus = hasContra
+      ? "לבדיקת קליניקה - סומנו התוויות נגד"
+      : "תקין - ללא התוויות נגד";
+    var contraDetails = hasContra ? contraItems.join("\n") : "אין התוויות נגד שסומנו";
+
+    summaryLines.push("גיל: " + ageNum);
+    summaryLines.push("גוון עור: " + skinTone);
+    if (freeNotes) summaryLines.push("הערות נוספות: " + freeNotes);
+
+    var noteHeader = hasContra
+      ? "⚠️ שים לב: סומנו " + contraItems.length + " התוויות נגד לבדיקה לפני טיפול!\nהתוויות שסומנו: " + contraItems.join(" | ") + "\n\n"
+      : "✅ שאלון התאמה תקין (ללא התוויות נגד שסומנו)\n\n";
+
+    var noteBody = noteHeader
+      + "שאלון התאמה מאתר אולסקין (" + (fromMeta ? "הגיעה ממודעת מטא" : "כניסה ישירה לדף הנחיתה") + "):\n"
+      + "שם: " + cleanText(f.full_name.value) + "\n"
+      + "טלפון: " + digits + "\n"
+      + summaryLines.join("\n");
+
     var eventId = uuid();
     var payload = {
-      full_name: n.value.trim(), phone: digits, email: m.value.trim(),
-      q_location: f.q_location.value, q_availability: f.q_availability.value, q_fee: f.q_fee.value,
-      marketing_consent: f.marketing_consent.checked, event_id: eventId, source: C.SOURCE, tag: C.TAG,
-      page_url: location.href, referrer: D.referrer || "", utm: Object.fromEntries(qs.entries()),
-      fbp: cookie("_fbp"), fbc: cookie("_fbc") || (qs.get("fbclid") ? "fb.1." + Date.now() + "." + qs.get("fbclid") : ""),
-      user_agent: navigator.userAgent, submitted_at: new Date().toISOString()
+      full_name: cleanText(f.full_name.value),
+      phone: digits,
+      age: ageNum,
+      skin_tone: skinTone,
+      has_contraindication: hasContra,
+      contraindications_count: contraItems.length,
+      contra_status: contraStatus,
+      contra_details: contraDetails,
+      answers_summary: summaryLines.join("\n"),
+      note_body: noteBody,
+      answers: answers,
+      notes_free: freeNotes,
+      from_meta: fromMeta,
+      event_id: eventId,
+      source: C.SOURCE,
+      tag: C.TAG,
+      page_url: location.href,
+      referrer: D.referrer || "",
+      utm: Object.fromEntries(qs.entries()),
+      fbp: cookie("_fbp"),
+      fbc: cookie("_fbc") || (qs.get("fbclid") ? "fb.1." + Date.now() + "." + qs.get("fbclid") : ""),
+      user_agent: navigator.userAgent,
+      submitted_at: new Date().toISOString()
     };
-    var qd = quizData(); window.__lastQuiz = qd;
-    if (C.SEND_QUIZ) { payload.quiz = qd.quiz; payload.quiz_summary = qd.quiz_summary; }   // כבוי עד שממפים שדה בוורקפלואו
-    var btn = f.querySelector("button[type=submit]"), errBox = D.getElementById("formErr");
+
+    var btn = D.getElementById("submitBtn"), errBox = D.getElementById("formErr");
     errBox.hidden = true;
+
     var done = function (real) {
-      if (real) track("Lead", { content_name: "Biodermalift LP" }, eventId);   // Lead נשלח לפיקסל רק אחרי שליחה אמיתית
-      fc.classList.add("done"); fc.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (real) track("CompleteRegistration", { content_name: "Olskin Screening Questionnaire" }, eventId);
+      var okTitle = D.getElementById("okTitle"), okBody = D.getElementById("okBody");
+      if (hasContra) {
+        if (okTitle) okTitle.textContent = "תודה! השאלון נקלט בתיק האישי שלך.";
+        if (okBody) okBody.textContent = "חלק מהתשובות שסימנת דורשות התייחסות מקצועית של אוריאן והצוות לפני התאמת הטיפול, כדי לשמור על הבטיחות שלך. נחזור אלייך בהקדם לבדיקה אישית.";
+      } else {
+        if (okTitle) okTitle.textContent = "תודה! שאלון ההתאמה נקלט בהצלחה.";
+        if (okBody) okBody.textContent = "התשובות נשמרו בתיק האישי שלך. הצוות של אוריאן יעבור על הפרטים ונחזור אלייך בקרוב לתיאום פגישת האבחון בקליניקה בראשון לציון.";
+      }
+      fc.classList.add("done");
+      fc.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     };
-    if (!C.LEAD_ENDPOINT || qs.get("nosubmit") === "1") { console.info("[LP] לא נשלח (מצב בדיקה). payload:", payload); window.__lastLead = payload; done(false); return; }
+
+    if (!C.LEAD_ENDPOINT || qs.get("nosubmit") === "1") {
+      console.info("[LP] מצב בדיקה ללא שליחה. payload:", payload);
+      window.__lastLead = payload;
+      done(false);
+      return;
+    }
+
     btn.disabled = true;
-    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
-    fetch(C.LEAD_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined })
+    var ctl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctl) ctl.abort(); }, 15000);
+    fetch(C.LEAD_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: ctl ? ctl.signal : undefined
+    })
       .then(function (r) { if (!r.ok) throw new Error("http " + r.status); done(true); })
-      .catch(function () { errBox.hidden = false; btn.disabled = false; (window.dataLayer = window.dataLayer || []).push({ event: "LeadError" }); })
+      .catch(function () {
+        errBox.hidden = false;
+        btn.disabled = false;
+        (window.dataLayer = window.dataLayer || []).push({ event: "LeadError" });
+      })
       .finally(function () { clearTimeout(to); });
   });
 })();
